@@ -1,0 +1,5 @@
+node_modules/
+public/vendor/
+data/
+.DS_Store
+.env

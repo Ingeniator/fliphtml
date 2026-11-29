@@ -1,0 +1,19 @@
+{
+  "name": "fliphtml",
+  "version": "1.0.0",
+  "description": "",
+  "scripts": {
+    "postinstall": "node scripts/vendor.js",
+    "vendor": "node scripts/vendor.js",
+    "start": "node server.js"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "type": "commonjs",
+  "dependencies": {
+    "page-flip": "^2.0.7",
+    "pdfjs-dist": "^6.5.438"
+  },
+  "private": true
+}

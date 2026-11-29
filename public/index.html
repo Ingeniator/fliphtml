@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Flipbook</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <main id="stage">
+    <div id="loader">
+      <div class="spinner"></div>
+      <p id="loader-text">Loading…</p>
+    </div>
+    <div id="book-wrap">
+      <div class="case"></div>
+      <div class="stack stack-l"></div>
+      <div class="stack stack-r"></div>
+      <div id="book"></div>
+    </div>
+  </main>
+
+  <nav id="toolbar" hidden>
+    <button id="first" title="First page (Home)">⏮</button>
+    <button id="prev" title="Previous (←)">◀</button>
+    <span id="counter">1 / 1</span>
+    <button id="next" title="Next (→)">▶</button>
+    <button id="last" title="Last page (End)">⏭</button>
+    <a id="download" title="Download PDF" download>⬇</a>
+    <button id="fullscreen" title="Fullscreen (F)">⛶</button>
+  </nav>
+
+  <script src="vendor/page-flip.browser.js"></script>
+  <script type="module" src="app.js"></script>
+</body>
+</html>

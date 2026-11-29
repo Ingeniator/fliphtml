@@ -1,0 +1,28 @@
+# Add this site block to the VM's Caddyfile (usually /etc/caddy/Caddyfile),
+# replace book.example.com with your domain, then:  sudo systemctl reload caddy
+# Caddy gets the HTTPS certificate automatically.
+# No domain yet? Use  :80  or  http://<vm-ip>  as the site address instead.
+
+book.example.com {
+	root * /var/www/fliphtml
+	encode zstd gzip
+
+	# Libraries don't change between deploys: cache for 30 days
+	@vendor path /vendor/*
+	header @vendor Cache-Control "public, max-age=2592000"
+
+	# Page + PDF: always revalidate, so a replaced PDF shows up immediately
+	@fresh path / /index.html /app.js /style.css /book.pdf
+	header @fresh Cache-Control "no-cache"
+
+	@mjs path *.mjs
+	header @mjs Content-Type "text/javascript; charset=utf-8"
+
+	header {
+		X-Content-Type-Options nosniff
+		Referrer-Policy strict-origin-when-cross-origin
+		-Server
+	}
+
+	file_server
+}
