@@ -29,6 +29,12 @@ jobs:
       # postinstall copies PDF.js + page-flip into public/vendor
       - run: npm ci --no-audit --no-fund
       - run: touch public/.nojekyll
+      # Cache-busting: give app.js, style.css and the PDF a per-deploy URL,
+      # so browsers/Cloudflare never serve an old copy after an update
+      - run: |
+          v=${GITHUB_SHA::8}
+          sed -i "s#href=\"style.css\"#href=\"style.css?v=$v\"#; s#src=\"app.js\"#src=\"app.js?v=$v\"#" public/index.html
+          grep -q "app.js?v=$v" public/index.html
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:

@@ -3,7 +3,9 @@ import * as pdfjsLib from './vendor/pdf.min.mjs';
 pdfjsLib.GlobalWorkerOptions.workerSrc = './vendor/pdf.worker.min.mjs';
 
 // Which PDF to show: ?file=other.pdf, otherwise book.pdf next to index.html
-const PDF_URL = new URLSearchParams(location.search).get('file') || 'book.pdf';
+// The deploy adds ?v=<version> to app.js; reuse it so an updated PDF is never served from cache
+const VERSION = new URL(import.meta.url).searchParams.get('v');
+const PDF_URL = new URLSearchParams(location.search).get('file') || (VERSION ? `book.pdf?v=${VERSION}` : 'book.pdf');
 
 const abs = (p) => new URL(p, location.href).href;
 const $ = (id) => document.getElementById(id);
