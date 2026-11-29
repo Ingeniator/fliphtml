@@ -64,6 +64,7 @@ async function main() {
   buildBook();
   loader.classList.add('hidden');
   toolbar.hidden = false;
+  updateRotatePrompt();
 
   for (let p = eager + 1; p <= pdf.numPages; p++) await renderPdfPage(p);
 }
@@ -128,12 +129,14 @@ async function renderPdfPage(p) {
 /** Choose page size + single/double layout for the available space. */
 function computeLayout() {
   // Leave room for the boards and page edges around the pages
-  const W = stage.clientWidth - 48 - 2 * (BOARD + stackThickness());
-  const H = stage.clientHeight - 48 - 2 * BOARD;
+  // Short screens (phone in landscape): use nearly all the space
+  const margin = stage.clientHeight < 500 ? 12 : 48;
+  const W = stage.clientWidth - margin - 2 * (BOARD + stackThickness());
+  const H = stage.clientHeight - margin - 2 * BOARD;
   const spreadH = Math.min(H, W / (2 * aspect));
   const singleH = Math.min(H, W / aspect);
   // Prefer an open two-page spread (it reads as a book) unless pages get too small
-  const spread = spreadH >= singleH * 0.5 && spreadH * aspect >= 280;
+  const spread = spreadH >= singleH * 0.5 && spreadH * aspect >= 200;
   const h = Math.floor(spread ? spreadH : singleH);
   return { width: Math.floor(h * aspect), height: h, spread };
 }
@@ -145,11 +148,11 @@ function buildBook() {
     flip.destroy();
   }
   resetZoom(false);
-  // Fresh container each time (destroy() leaves the old one unusable)
-  const old = $('book');
+  // Fresh container each time: StPageFlip's destroy() removes the old one from the page
+  $('book')?.remove();
   const book = document.createElement('div');
   book.id = 'book';
-  old.replaceWith(book);
+  $('book-wrap').appendChild(book);
 
   geom = computeLayout();
   const { width, height, spread } = geom;
@@ -299,8 +302,22 @@ let resizeTimer;
 window.addEventListener('resize', () => {
   if (!flip) return;
   clearTimeout(resizeTimer);
-  resizeTimer = setTimeout(buildBook, 200);
+  resizeTimer = setTimeout(() => { buildBook(); updateRotatePrompt(); }, 200);
 });
+
+// --- "Rotate your phone" prompt ---
+// Shown on touch devices held upright when a two-page spread doesn't fit.
+// "Continue in portrait" hides it for the rest of the visit.
+const isTouch = matchMedia('(pointer: coarse)').matches;
+function updateRotatePrompt() {
+  const portrait = window.innerHeight > window.innerWidth;
+  const show = isTouch && portrait && geom && !geom.spread && !sessionStorage.getItem('rotate-skip');
+  $('rotate').hidden = !show;
+}
+$('rotate-skip').onclick = () => {
+  sessionStorage.setItem('rotate-skip', '1');
+  updateRotatePrompt();
+};
 
 // ---------------------------------------------------------------------------
 // Zoom & pan

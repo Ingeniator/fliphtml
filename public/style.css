@@ -178,3 +178,45 @@ html, body {
   #toolbar #zoom-out, #toolbar #zoom-in { font-size: 18px; }
   #counter { min-width: 56px; font-size: 13px; }
 }
+
+/* ---------- Rotate-your-phone prompt ---------- */
+#rotate {
+  position: fixed;
+  inset: 0;
+  z-index: 20;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 18px;
+  padding: 24px;
+  text-align: center;
+  background: #1a1c20;
+  color: #eee;
+}
+#rotate[hidden] { display: none; }
+#rotate p { margin: 0; font-size: 17px; line-height: 1.45; }
+#rotate .phone { animation: rotate-hint 2.4s ease-in-out infinite; }
+@keyframes rotate-hint {
+  0%, 25%   { transform: rotate(0deg); }
+  50%, 80%  { transform: rotate(-90deg); }
+  100%      { transform: rotate(0deg); }
+}
+#rotate-skip {
+  all: unset;
+  cursor: pointer;
+  margin-top: 8px;
+  padding: 8px 14px;
+  font-size: 14px;
+  color: #aaa;
+  text-decoration: underline;
+}
+
+/* Short screens (phone in landscape): small toolbar, more room for the book */
+@media (max-height: 500px) {
+  #stage { inset: 0 0 44px 0; padding: 6px; }
+  #toolbar { bottom: 4px; gap: 0; padding: 2px 6px; }
+  #toolbar button, #toolbar a { width: 32px; height: 32px; font-size: 14px; }
+  #toolbar #zoom-out, #toolbar #zoom-in { font-size: 18px; }
+  #counter { min-width: 64px; font-size: 13px; }
+}
