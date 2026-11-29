@@ -21,7 +21,22 @@ Keys: ← → / PageUp PageDown / Space, Home, End, F for fullscreen.
 
 ## Deploy
 
-Upload the `public/` folder to any static host (Netlify, Vercel, GitHub Pages, S3, nginx).
-`public/vendor` must be included. Run `npm run vendor` if it's missing.
+### GitHub Pages (live: https://ingeniator.github.io/fliphtml/)
 
-`scripts/sample-pdf.js` regenerates the placeholder `book.pdf`.
+Every push to `main` publishes `public/` through `.github/workflows/pages.yml`.
+The workflow runs `npm ci`, which fills `public/vendor`, so vendor files are not committed.
+
+To replace the PDF:
+
+```bash
+cp ~/new.pdf public/book.pdf
+git commit -am "Update PDF" && git push    # live in ~1 minute
+```
+
+### Your own server with Caddy (alternative)
+
+1. One-time setup on the VM: `sudo mkdir -p /var/www/fliphtml && sudo chown $USER /var/www/fliphtml`
+2. Add the site block from `deploy/Caddyfile` to `/etc/caddy/Caddyfile` with your domain, then run `sudo systemctl reload caddy`.
+3. `./deploy.sh user@host` uploads `public/`. Run it again after each change.
+
+`scripts/sample-pdf.js` regenerates a placeholder `book.pdf` for testing.
