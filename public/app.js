@@ -14,8 +14,12 @@ const toolbar = $('toolbar');
 const counter = $('counter');
 
 let pdf;
-let aspect = 0.707;     // page width / height, taken from page 1
-let pageImages = [];    // blob URLs of rendered pages (null until rendered)
+let aspect = 0.707;     // width / height of ONE book page
+// Book pages. A PDF page that is a ready-made spread (about twice as wide as a single page)
+// becomes two book pages: its left half and its right half.
+let slots = [];         // [{ pdfPage: 1-based number, half: null | 0 (left) | 1 (right) }]
+let N = 0;              // number of book pages (slots.length)
+let pageImages = [];    // blob URLs per book page (null until rendered)
 let liveImgs = [];      // <img> elements in the current book
 let flip = null;
 let currentIndex = 0;
@@ -24,7 +28,8 @@ let geom = null;        // { width, height, spread } of the current book
 // Hardcover look: board margin around the pages, max thickness of the page block
 const BOARD = 10;
 const MAX_STACK = 26;   // card pages are thick
-const stackThickness = () => Math.max(6, Math.min(MAX_STACK, Math.round(pdf.numPages * 0.6)));
+const stackThickness = () =>
+  Math.max(4, Math.min(MAX_STACK, Math.round(N * 0.3), Math.round(stage.clientWidth * 0.02)));
 
 main().catch((err) => {
   console.error(err);
@@ -41,31 +46,51 @@ async function main() {
     standardFontDataUrl: abs('./vendor/pdfjs/standard_fonts/'),
     iccUrl: abs('./vendor/pdfjs/iccs/'),
   }).promise;
-  const first = await pdf.getPage(1);
-  const vp = first.getViewport({ scale: 1 });
-  aspect = vp.width / vp.height;
-  pageImages = new Array(pdf.numPages).fill(null);
+  await planPages();
+  pageImages = new Array(N).fill(null);
 
   $('download').href = PDF_URL;
   document.title = (await pdf.getMetadata().catch(() => null))?.info?.Title || 'Flipbook';
 
   // Render the first few pages so the book opens quickly, then the rest in the background.
-  const eager = Math.min(4, pdf.numPages);
-  for (let i = 0; i < eager; i++) {
-    loaderText.textContent = `Rendering page ${i + 1} of ${pdf.numPages}…`;
-    await renderPage(i);
+  const eager = Math.min(3, pdf.numPages);
+  for (let p = 1; p <= eager; p++) {
+    loaderText.textContent = `Rendering page ${p} of ${pdf.numPages}…`;
+    await renderPdfPage(p);
   }
 
   buildBook();
   loader.classList.add('hidden');
   toolbar.hidden = false;
 
-  for (let i = eager; i < pdf.numPages; i++) await renderPage(i);
+  for (let p = eager + 1; p <= pdf.numPages; p++) await renderPdfPage(p);
 }
 
-/** Render one PDF page into a JPEG blob URL at a resolution sharp enough for fullscreen. */
-async function renderPage(i) {
-  const page = await pdf.getPage(i + 1);
+/**
+ * Work out the book pages. The narrowest PDF page is taken as a single page;
+ * any page at least ~1.6x wider (relative to its height) is a spread and is split in two.
+ */
+async function planPages() {
+  const ratios = [];
+  for (let p = 1; p <= pdf.numPages; p++) {
+    const v = (await pdf.getPage(p)).getViewport({ scale: 1 });
+    ratios.push(v.width / v.height);
+  }
+  aspect = Math.min(...ratios);
+  slots = [];
+  ratios.forEach((r, i) => {
+    if (r >= aspect * 1.6) slots.push({ pdfPage: i + 1, half: 0 }, { pdfPage: i + 1, half: 1 });
+    else slots.push({ pdfPage: i + 1, half: null });
+  });
+  N = slots.length;
+}
+
+/**
+ * Render one PDF page at a resolution sharp enough for fullscreen and store it as
+ * JPEG blob URL(s): one for a single page, or two halves for a spread.
+ */
+async function renderPdfPage(p) {
+  const page = await pdf.getPage(p);
   const base = page.getViewport({ scale: 1 });
   const dpr = Math.min(window.devicePixelRatio || 1, 2);
   // Largest height a page could be shown at on this screen
@@ -77,12 +102,24 @@ async function renderPage(i) {
   canvas.height = Math.floor(viewport.height);
   await page.render({ canvas, viewport, background: '#ffffff' }).promise;
 
-  const blob = await new Promise((r) => canvas.toBlob(r, 'image/jpeg', 0.9));
-  pageImages[i] = URL.createObjectURL(blob);
+  for (let i = 0; i < N; i++) {
+    if (slots[i].pdfPage !== p) continue;
+    let src = canvas;
+    if (slots[i].half !== null) {
+      // Cut the left or right half out of the spread
+      const halfW = Math.floor(canvas.width / 2);
+      src = document.createElement('canvas');
+      src.width = halfW;
+      src.height = canvas.height;
+      src.getContext('2d').drawImage(canvas, slots[i].half * halfW, 0, halfW, canvas.height, 0, 0, halfW, canvas.height);
+    }
+    const blob = await new Promise((r) => src.toBlob(r, 'image/jpeg', 0.9));
+    pageImages[i] = URL.createObjectURL(blob);
+    if (src !== canvas) src.width = src.height = 0;
+    if (liveImgs[i]) liveImgs[i].src = pageImages[i];
+  }
   canvas.width = canvas.height = 0; // free memory
   page.cleanup();
-
-  if (liveImgs[i]) liveImgs[i].src = pageImages[i];
 }
 
 /** Choose page size + single/double layout for the available space. */
@@ -118,12 +155,12 @@ function buildBook() {
   wrap.classList.add('no-anim'); // no case animation when (re)building
 
   liveImgs = [];
-  for (let i = 0; i < pdf.numPages; i++) {
+  for (let i = 0; i < N; i++) {
     const page = document.createElement('div');
     page.className = 'page';
     page.dataset.density = 'hard'; // every page is stiff card: turns flat, no curl
     if (i === 0) page.classList.add('cover-front');
-    if (i === pdf.numPages - 1 && pdf.numPages % 2 === 0) page.classList.add('cover-back');
+    if (i === N - 1 && N % 2 === 0) page.classList.add('cover-back');
     const img = document.createElement('img');
     img.draggable = false;
     img.alt = `Page ${i + 1}`;
@@ -145,7 +182,7 @@ function buildBook() {
     drawShadow: true,
   });
   flip.loadFromHTML(book.querySelectorAll('.page'));
-  if (currentIndex) flip.turnToPage(Math.min(currentIndex, pdf.numPages - 1));
+  if (currentIndex) flip.turnToPage(Math.min(currentIndex, N - 1));
 
   flip.on('flip', () => { updateCounter(); updateCase(); });
   flip.on('changeOrientation', () => { updateCounter(); updateCase(); });
@@ -165,7 +202,7 @@ function buildBook() {
  * closed on the front cover, closed on the back cover, or open on a spread.
  */
 function updateCase(opening = false) {
-  const n = pdf.numPages;
+  const n = N;
   const { width: w, height: h, spread } = geom;
   const i = flip.getCurrentPageIndex();
   const T = stackThickness();
@@ -205,7 +242,7 @@ function updateCase(opening = false) {
 
 function updateCounter() {
   const i = flip.getCurrentPageIndex();
-  const n = pdf.numPages;
+  const n = N;
   const landscape = flip.getOrientation() === 'landscape';
   // In a spread (after the cover) two pages are visible: i and i+1
   const label = landscape && i > 0 && i + 1 < n ? `${i + 1}–${i + 2}` : `${i + 1}`;
@@ -219,7 +256,7 @@ function updateCounter() {
 $('prev').onclick = () => flip.flipPrev();
 $('next').onclick = () => flip.flipNext();
 $('first').onclick = () => flip.flip(0);
-$('last').onclick = () => flip.flip(pdf.numPages - 1);
+$('last').onclick = () => flip.flip(N - 1);
 $('fullscreen').onclick = toggleFullscreen;
 
 function toggleFullscreen() {
@@ -233,7 +270,7 @@ document.addEventListener('keydown', (e) => {
     case 'ArrowRight': case 'PageDown': case ' ': flip.flipNext(); break;
     case 'ArrowLeft': case 'PageUp': flip.flipPrev(); break;
     case 'Home': flip.flip(0); break;
-    case 'End': flip.flip(pdf.numPages - 1); break;
+    case 'End': flip.flip(N - 1); break;
     case 'f': case 'F': toggleFullscreen(); break;
     default: return;
   }
