@@ -95,7 +95,8 @@ async function renderPdfPage(p) {
   const dpr = Math.min(window.devicePixelRatio || 1, 2);
   // Largest height a page could be shown at on this screen
   const targetH = Math.min(screen.height * dpr, 2400);
-  const viewport = page.getViewport({ scale: targetH / base.height });
+  const maxScale = Math.sqrt(16e6 / (base.width * base.height)); // stay under ~16 MP canvases
+  const viewport = page.getViewport({ scale: Math.min(targetH / base.height, maxScale) });
 
   const canvas = document.createElement('canvas');
   canvas.width = Math.floor(viewport.width);
@@ -141,6 +142,7 @@ function buildBook() {
     currentIndex = flip.getCurrentPageIndex();
     flip.destroy();
   }
+  resetZoom(false);
   // Fresh container each time (destroy() leaves the old one unusable)
   const old = $('book');
   const book = document.createElement('div');
@@ -258,6 +260,8 @@ $('next').onclick = () => flip.flipNext();
 $('first').onclick = () => flip.flip(0);
 $('last').onclick = () => flip.flip(N - 1);
 $('fullscreen').onclick = toggleFullscreen;
+$('zoom-in').onclick = () => zoomBy(1.5);
+$('zoom-out').onclick = () => zoomBy(1 / 1.5);
 
 function toggleFullscreen() {
   if (document.fullscreenElement) document.exitFullscreen();
@@ -266,7 +270,19 @@ function toggleFullscreen() {
 
 document.addEventListener('keydown', (e) => {
   if (!flip) return;
+  // Ctrl/Cmd +/-/0 zoom the book instead of the whole browser page
+  if (e.ctrlKey || e.metaKey) {
+    if (e.key === '=' || e.key === '+') zoomBy(1.5);
+    else if (e.key === '-') zoomBy(1 / 1.5);
+    else if (e.key === '0') resetZoom();
+    else return;
+    e.preventDefault();
+    return;
+  }
   switch (e.key) {
+    case '+': case '=': zoomBy(1.5); break;
+    case '-': zoomBy(1 / 1.5); break;
+    case 'Escape': resetZoom(); break;
     case 'ArrowRight': case 'PageDown': case ' ': flip.flipNext(); break;
     case 'ArrowLeft': case 'PageUp': flip.flipPrev(); break;
     case 'Home': flip.flip(0); break;
@@ -283,3 +299,182 @@ window.addEventListener('resize', () => {
   clearTimeout(resizeTimer);
   resizeTimer = setTimeout(buildBook, 200);
 });
+
+// ---------------------------------------------------------------------------
+// Zoom & pan
+//   - toolbar +/−, Ctrl/Cmd +/−/0, Ctrl+wheel or trackpad pinch, touch pinch
+//   - while zoomed in: drag (mouse or one finger) or scroll to move around,
+//     double-click / double-tap or Esc to zoom back out (single taps/clicks still turn pages)
+//   - page turning by dragging is paused while zoomed; arrows/toolbar still turn pages
+// Listeners run in the capture phase on window so they get events before StPageFlip.
+// ---------------------------------------------------------------------------
+const MAX_ZOOM = 4;
+const zoom = { s: 1, tx: 0, ty: 0 };
+const wrapEl = () => $('book-wrap');
+
+function applyZoom(animate = false) {
+  const w = wrapEl();
+  w.classList.toggle('zoom-anim', animate);
+  w.style.transform = zoom.s === 1 && !zoom.tx && !zoom.ty
+    ? '' : `translate(${zoom.tx}px, ${zoom.ty}px) scale(${zoom.s})`;
+  stage.classList.toggle('zoomed', zoom.s > 1);
+  $('zoom-out').disabled = zoom.s <= 1;
+  $('zoom-in').disabled = zoom.s >= MAX_ZOOM;
+}
+
+/** Screen position of the book box without our transform (transform-origin is 0 0). */
+function baseOrigin() {
+  const r = wrapEl().getBoundingClientRect();
+  return { x: r.left - zoom.tx, y: r.top - zoom.ty };
+}
+
+/** Keep the zoomed book covering the screen (or centred when it is smaller). */
+function clampPan() {
+  const w = wrapEl();
+  const b = baseOrigin();
+  const sr = stage.getBoundingClientRect();
+  const fit = (base, size, lo, hi, t) => {
+    const scaled = size * zoom.s;
+    const margin = 40;
+    if (scaled <= hi - lo) return (lo + hi) / 2 - scaled / 2 - base; // smaller than the screen: centre it
+    const min = hi - margin - base - scaled; // right/bottom edge can't come further in than this
+    const max = lo + margin - base;          // left/top edge can't go further out than this
+    return Math.min(max, Math.max(min, t));
+  };
+  zoom.tx = fit(b.x, w.offsetWidth, sr.left, sr.right, zoom.tx);
+  zoom.ty = fit(b.y, w.offsetHeight, sr.top, sr.bottom, zoom.ty);
+}
+
+/** Zoom to scale s, keeping the screen point (px, py) fixed. */
+function zoomTo(s, px, py, animate = false) {
+  s = Math.min(MAX_ZOOM, Math.max(1, s));
+  if (s === 1) return resetZoom(animate);
+  const b = baseOrigin();
+  if (px === undefined) {
+    const sr = stage.getBoundingClientRect();
+    px = sr.left + sr.width / 2;
+    py = sr.top + sr.height / 2;
+  }
+  const lx = (px - b.x - zoom.tx) / zoom.s;
+  const ly = (py - b.y - zoom.ty) / zoom.s;
+  zoom.s = s;
+  zoom.tx = px - b.x - s * lx;
+  zoom.ty = py - b.y - s * ly;
+  clampPan();
+  applyZoom(animate);
+}
+
+function zoomBy(f, px, py) { zoomTo(zoom.s * f, px, py, true); }
+
+function resetZoom(animate = true) {
+  zoom.s = 1; zoom.tx = 0; zoom.ty = 0;
+  if ($('book-wrap')) applyZoom(animate);
+}
+
+const inStage = (e) => !toolbar.contains(e.target) && stage.contains(e.target);
+const swallow = (e) => { e.stopPropagation(); if (e.cancelable) e.preventDefault(); };
+
+// Stop StPageFlip from starting a page fold from this touch sequence
+function cancelFlipTouch() {
+  const ui = flip?.getUI?.();
+  if (ui) ui.touchPoint = null;
+}
+
+// --- Mouse / trackpad ---
+window.addEventListener('wheel', (e) => {
+  if (!flip || !inStage(e)) return;
+  if (e.ctrlKey || e.metaKey) {            // trackpad pinch arrives as ctrl+wheel
+    e.preventDefault();
+    zoomTo(zoom.s * Math.exp(-e.deltaY * 0.01), e.clientX, e.clientY);
+  } else if (zoom.s > 1) {                 // plain scroll pans when zoomed
+    e.preventDefault();
+    zoom.tx -= e.deltaX; zoom.ty -= e.deltaY;
+    clampPan(); applyZoom();
+  }
+}, { passive: false, capture: true });
+
+let drag = null;
+window.addEventListener('mousedown', (e) => {
+  if (zoom.s <= 1 || !inStage(e) || e.button !== 0) return;
+  swallow(e);
+  drag = { x: e.clientX, y: e.clientY, tx: zoom.tx, ty: zoom.ty };
+  stage.classList.add('panning');
+}, true);
+window.addEventListener('mousemove', (e) => {
+  if (!drag) return;
+  swallow(e);
+  zoom.tx = drag.tx + e.clientX - drag.x;
+  zoom.ty = drag.ty + e.clientY - drag.y;
+  clampPan(); applyZoom();
+}, true);
+window.addEventListener('mouseup', (e) => {
+  if (!drag) return;
+  swallow(e);
+  drag = null;
+  stage.classList.remove('panning');
+}, true);
+window.addEventListener('click', (e) => { if (zoom.s > 1 && inStage(e)) swallow(e); }, true);
+window.addEventListener('dblclick', (e) => {
+  if (!flip || !inStage(e) || zoom.s <= 1) return;
+  swallow(e);
+  resetZoom();
+}, true);
+
+// --- Touch: pinch to zoom, one-finger pan when zoomed, double-tap to zoom back out ---
+let pinch = null, pan = null, lastTap = 0;
+const dist = (a, b) => Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY);
+const mid = (a, b) => ({ x: (a.clientX + b.clientX) / 2, y: (a.clientY + b.clientY) / 2 });
+
+window.addEventListener('touchstart', (e) => {
+  if (!flip || !inStage(e)) return;
+  if (e.touches.length >= 2) {
+    swallow(e); cancelFlipTouch(); pan = null;
+    const [a, b] = e.touches;
+    pinch = { d: dist(a, b), m: mid(a, b), s: zoom.s, tx: zoom.tx, ty: zoom.ty };
+  } else if (zoom.s > 1) {
+    swallow(e);
+    const t = e.touches[0];
+    pan = { x: t.clientX, y: t.clientY, tx: zoom.tx, ty: zoom.ty, moved: false };
+  }
+}, { passive: false, capture: true });
+
+window.addEventListener('touchmove', (e) => {
+  if (pinch && e.touches.length >= 2) {
+    swallow(e);
+    const [a, b] = e.touches;
+    const m = mid(a, b);
+    const s = Math.min(MAX_ZOOM, Math.max(1, pinch.s * dist(a, b) / pinch.d));
+    // keep the content point that was under the fingers under the fingers
+    const base = baseOrigin();
+    const lx = (pinch.m.x - base.x - pinch.tx) / pinch.s;
+    const ly = (pinch.m.y - base.y - pinch.ty) / pinch.s;
+    zoom.s = s;
+    zoom.tx = m.x - base.x - s * lx;
+    zoom.ty = m.y - base.y - s * ly;
+    if (s === 1) { zoom.tx = zoom.ty = 0; }
+    clampPan(); applyZoom();
+  } else if (pan) {
+    swallow(e);
+    const t = e.touches[0];
+    zoom.tx = pan.tx + t.clientX - pan.x;
+    zoom.ty = pan.ty + t.clientY - pan.y;
+    pan.moved = pan.moved || Math.abs(t.clientX - pan.x) + Math.abs(t.clientY - pan.y) > 8;
+    clampPan(); applyZoom();
+  }
+}, { passive: false, capture: true });
+
+window.addEventListener('touchend', (e) => {
+  if (pinch) {
+    swallow(e);
+    if (e.touches.length < 2) pinch = null;
+    if (zoom.s < 1.05) resetZoom();
+  } else if (pan) {
+    swallow(e);
+    const tapped = !pan.moved;
+    pan = null;
+    if (tapped) {
+      const now = Date.now();
+      if (now - lastTap < 300) { resetZoom(); lastTap = 0; } else lastTap = now;
+    }
+  }
+}, { passive: false, capture: true });

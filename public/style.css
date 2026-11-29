@@ -162,3 +162,19 @@ html, body {
 
 #toolbar[hidden] { display: none; }
 #loader p { text-align: center; max-width: 90vw; }
+
+/* ---------- Zoom ---------- */
+#stage { touch-action: none; }            /* pinch/pan are handled by app.js */
+#book-wrap { transform-origin: 0 0; will-change: transform; }
+#book-wrap.zoom-anim { transition: transform .25s ease; }
+#stage.zoomed { cursor: grab; }
+#stage.zoomed.panning { cursor: grabbing; }
+#toolbar #zoom-out, #toolbar #zoom-in { font-size: 20px; font-weight: 600; }
+
+/* Narrow phones: compact toolbar so all buttons fit */
+@media (max-width: 480px) {
+  #toolbar { gap: 0; padding: 4px 6px; max-width: calc(100vw - 16px); }
+  #toolbar button, #toolbar a { width: 32px; height: 32px; font-size: 14px; }
+  #toolbar #zoom-out, #toolbar #zoom-in { font-size: 18px; }
+  #counter { min-width: 56px; font-size: 13px; }
+}
