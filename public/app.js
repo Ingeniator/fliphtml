@@ -52,7 +52,6 @@ async function main() {
   pageImages = new Array(N).fill(null);
 
   $('download').href = PDF_URL;
-  document.title = (await pdf.getMetadata().catch(() => null))?.info?.Title || 'Flipbook';
 
   // Render the first few pages so the book opens quickly, then the rest in the background.
   const eager = Math.min(3, pdf.numPages);
