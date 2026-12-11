@@ -267,13 +267,18 @@ $('fullscreen').onclick = toggleFullscreen;
 $('zoom-in').onclick = () => zoomBy(1.5);
 $('zoom-out').onclick = () => zoomBy(1 / 1.5);
 
+const about = $('about');
+$('about-open').onclick = () => about.showModal();
+$('about-close').onclick = () => about.close();
+about.addEventListener('click', (e) => { if (e.target === about) about.close(); }); // click on backdrop
+
 function toggleFullscreen() {
   if (document.fullscreenElement) document.exitFullscreen();
   else document.documentElement.requestFullscreen?.();
 }
 
 document.addEventListener('keydown', (e) => {
-  if (!flip) return;
+  if (!flip || about.open) return;
   // Ctrl/Cmd +/-/0 zoom the book instead of the whole browser page
   if (e.ctrlKey || e.metaKey) {
     if (e.key === '=' || e.key === '+') zoomBy(1.5);

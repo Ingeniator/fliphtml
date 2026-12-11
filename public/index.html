@@ -4,6 +4,31 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Mironova Irina</title>
+  <meta name="description" content="Irina Mironova — senior architect, Belgrade. Portfolio of residential projects of various scales. Ирина Миронова — ведущий архитектор, портфолио жилых проектов.">
+  <link rel="canonical" href="https://irina-mironova.com/">
+  <meta property="og:type" content="profile">
+  <meta property="og:url" content="https://irina-mironova.com/">
+  <meta property="og:title" content="Irina Mironova — Senior Architect · Portfolio">
+  <meta property="og:description" content="Portfolio of residential projects of various scales. Портфолио архитектора Ирины Мироновой.">
+  <meta property="og:image" content="https://irina-mironova.com/og.jpg">
+  <meta property="og:image:width" content="820">
+  <meta property="og:image:height" content="430">
+  <meta property="og:locale" content="en_US">
+  <meta property="og:locale:alternate" content="ru_RU">
+  <meta name="twitter:card" content="summary_large_image">
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "Person",
+    "name": "Irina Mironova",
+    "alternateName": "Ирина Миронова",
+    "jobTitle": "Senior Architect",
+    "url": "https://irina-mironova.com/",
+    "image": "https://irina-mironova.com/og.jpg",
+    "address": { "@type": "PostalAddress", "addressLocality": "Belgrade", "addressCountry": "RS" },
+    "alumniOf": "Moscow Architectural Institute (MARCHI)"
+  }
+  </script>
   <link rel="icon" href="data:,">
   <link rel="stylesheet" href="style.css">
 </head>
@@ -11,7 +36,9 @@
   <main id="stage">
     <div id="loader">
       <div class="spinner"></div>
-      <p id="loader-text">Loading…</p>
+      <p class="loader-name">Irina Mironova</p>
+      <p class="loader-role">Senior Architect · Portfolio</p>
+      <p id="loader-text" data-nosnippet>Loading…</p>
     </div>
     <div id="book-wrap">
       <div class="case"></div>
@@ -21,7 +48,7 @@
     </div>
   </main>
 
-  <div id="rotate" hidden>
+  <div id="rotate" hidden data-nosnippet>
     <svg class="phone" viewBox="0 0 64 64" width="72" height="72" aria-hidden="true">
       <rect x="20" y="6" width="24" height="44" rx="4" fill="none" stroke="currentColor" stroke-width="3"/>
       <circle cx="32" cy="44" r="2" fill="currentColor"/>
@@ -30,7 +57,7 @@
     <button id="rotate-skip">Continue in portrait</button>
   </div>
 
-  <nav id="toolbar" hidden>
+  <nav id="toolbar" hidden data-nosnippet>
     <button id="first" title="First page (Home)">⏮</button>
     <button id="prev" title="Previous (←)">◀</button>
     <span id="counter">1 / 1</span>
@@ -40,7 +67,29 @@
     <button id="zoom-out" title="Zoom out (Ctrl −)">−</button>
     <button id="zoom-in" title="Zoom in (Ctrl +)">+</button>
     <button id="fullscreen" title="Fullscreen (F)">⛶</button>
+    <button id="about-open" title="About">ⓘ</button>
   </nav>
+
+  <dialog id="about">
+    <button id="about-close" title="Close" aria-label="Close">✕</button>
+    <article lang="en">
+      <h1>Irina Mironova</h1>
+      <p class="role">Senior Architect · Belgrade, Serbia</p>
+      <p>In Russian literature, there is a concept of a “writer-philosopher,” and in that spirit, I think of myself as an “architect-philosopher.” I consider the profession of an architect to be fundamental in the era of developing metropolises. For the past 15 years, my love for people has fueled my dedication to residential construction projects of varying scales. I am convinced that architecture is one of the best ways to make a real difference in the world.</p>
+      <p>My greatest interest lies in creating unique spatial solutions that are based on a careful, context-sensitive original idea. I also love incorporating principles of beauty and harmony into everything I work on.</p>
+      <p>As a creative individual, I enjoy expressing my creativity in other fields such as fashion, drawing, handicrafts, and graphic design.</p>
+      <p class="meta">Education: Moscow Architectural Institute (State Academy), MARCHI</p>
+    </article>
+    <article lang="ru">
+      <h2>Ирина Миронова</h2>
+      <p class="role">Ведущий архитектор · Белград, Сербия</p>
+      <p>В русской литературе есть понятие «писатель-философ», и в этом духе я считаю себя «архитектором-философом». Профессия архитектора, на мой взгляд, — одна из ключевых в эпоху растущих мегаполисов. Последние 15 лет любовь к людям вдохновляет меня на работу над жилыми проектами разного масштаба. Я убеждена, что архитектура — один из лучших способов по-настоящему изменить мир к лучшему.</p>
+      <p>Больше всего меня интересует создание уникальных пространственных решений, в основе которых лежит внимательная, чуткая к контексту оригинальная идея. Я также люблю привносить принципы красоты и гармонии во всё, над чем работаю.</p>
+      <p>Как творческий человек, я с удовольствием проявляю себя и в других областях: в моде, рисунке, рукоделии и графическом дизайне.</p>
+      <p class="meta">Образование: Московский архитектурный институт (государственная академия), МАРХИ</p>
+    </article>
+    <p class="pdf-link"><a href="book.pdf">Download portfolio (PDF) · Скачать портфолио (PDF)</a></p>
+  </dialog>
 
   <script src="vendor/page-flip.browser.js"></script>
   <script type="module" src="app.js"></script>

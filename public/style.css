@@ -220,3 +220,35 @@ html, body {
   #toolbar #zoom-out, #toolbar #zoom-in { font-size: 18px; }
   #counter { min-width: 64px; font-size: 13px; }
 }
+
+/* ---------- Name on the loading screen ---------- */
+#loader .loader-name { margin: 0; font-size: 22px; letter-spacing: .08em; text-transform: uppercase; }
+#loader .loader-role { margin: -6px 0 4px; font-size: 14px; color: #aaa; }
+
+/* ---------- About dialog ---------- */
+#about {
+  max-width: min(640px, calc(100vw - 32px));
+  max-height: calc(100vh - 48px);
+  padding: 28px 32px;
+  border: 0;
+  border-radius: 14px;
+  background: #1f2226;
+  color: #ddd;
+  line-height: 1.55;
+  font-size: 15px;
+  overflow: auto;
+}
+#about::backdrop { background: rgba(0,0,0,.6); }
+#about h1, #about h2 { margin: 0; font-size: 22px; font-weight: 600; color: #fff; }
+#about article + article { margin-top: 28px; padding-top: 24px; border-top: 1px solid #333; }
+#about .role { margin: 2px 0 14px; color: #999; }
+#about .meta { color: #999; font-size: 14px; }
+#about a { color: #9cc3ff; }
+#about .pdf-link { margin: 24px 0 0; }
+#about-close {
+  all: unset; cursor: pointer;
+  position: absolute; top: 12px; right: 14px;
+  width: 32px; height: 32px; display: grid; place-items: center;
+  border-radius: 50%; color: #aaa;
+}
+#about-close:hover { background: rgba(255,255,255,.1); }
